@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>24x7 Emergency Finder - GPS & Map Demo</title>
+
+  <!-- PWA Manifest -->
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#d32f2f" />
+
+  <!-- Leaflet.js CSS -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  />
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 16px;
+      background: #f5f5f5;
+      color: #222;
+    }
+    .container {
+      max-width: 900px;
+      margin: auto;
+      background: #fff;
+      padding: 16px;
+      border-radius: 10px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+    }
+    h1 {
+      font-size: 1.4rem;
+      margin-top: 0;
+      color: #c62828;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    button {
+      background: #c62828;
+      color: #fff;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.95rem;
+    }
+    button:hover {
+      background: #b71c1c;
+    }
+    input[type="text"] {
+      padding: 10px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      flex: 1;
+      min-width: 200px;
+    }
+    #status {
+      padding: 10px;
+      background: #e3f2fd;
+      border-left: 4px solid #1976d2;
+      border-radius: 4px;
+      margin-bottom: 12px;
+      font-size: 0.95rem;
+    }
+    #coords {
+      font-weight: bold;
+      margin-bottom: 12px;
+    }
+    #map {
+      height: 400px;
+      width: 100%;
+      border-radius: 8px;
+      border: 1px solid #ddd;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>24x7 Emergency & Night-Time Essential Finder (GPS Demo)</h1>
+
+    <div class="controls">
+      <button id="getLocationBtn">Get My Location</button>
+      <input
+        type="text"
+        id="manualInput"
+        placeholder="Manual Search (e.g. 18.5204, 73.8567)"
+      />
+      <button id="manualBtn" style="background: #1976d2;">Set Manual Location</button>
+    </div>
+
+    <div id="status">Click "Get My Location" to fetch your GPS coordinates.</div>
+    <div id="coords">Latitude: -- | Longitude: --</div>
+
+    <div id="map"></div>
+  </div>
+
+  <!-- Leaflet.js JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    // Initialize Map (Default view: Pune / India)
+    const map = L.map("map").setView([18.5204, 73.8567], 13);
+
+    // Add OpenStreetMap tiles
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap contributors",
+    }).addTo(map);
+
+    let userMarker = null;
+
+    const statusEl = document.getElementById("status");
+    const coordsEl = document.getElementById("coords");
+    const getLocationBtn = document.getElementById("getLocationBtn");
+    const manualBtn = document.getElementById("manualBtn");
+    const manualInput = document.getElementById("manualInput");
+
+    function updateMap(lat, lng, label) {
+      coordsEl.textContent = `Latitude: ${lat.toFixed(6)} | Longitude: ${lng.toFixed(6)}`;
+      map.setView([lat, lng], 15);
+
+      if (userMarker) {
+        userMarker.setLatLng([lat, lng]).bindPopup(label).openPopup();
+      } else {
+        userMarker = L.marker([lat, lng]).addTo(map).bindPopup(label).openPopup();
+      }
+    }
+
+    // HTML5 Geolocation API
+    getLocationBtn.addEventListener("click", () => {
+      if (!navigator.geolocation) {
+        statusEl.textContent = "Geolocation is not supported by your browser. Please use Manual Location Search.";
+        statusEl.style.background = "#ffebee";
+        statusEl.style.borderColor = "#c62828";
+        return;
+      }
+
+      statusEl.textContent = "Fetching your location... Please allow permission.";
+      statusEl.style.background = "#e3f2fd";
+      statusEl.style.borderColor = "#1976d2";
+
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const lat = position.coords.latitude;
+          const lng = position.coords.longitude;
+          statusEl.textContent = "Location fetched successfully!";
+          statusEl.style.background = "#e8f5e9";
+          statusEl.style.borderColor = "#2e7d32";
+          updateMap(lat, lng, "Your Current Location");
+        },
+        (error) => {
+          statusEl.style.background = "#ffebee";
+          statusEl.style.borderColor = "#c62828";
+
+          if (error.code === error.PERMISSION_DENIED) {
+            statusEl.textContent =
+              "Location permission denied. Please enable GPS or use Manual Location Search below.";
+          } else if (error.code === error.POSITION_UNAVAILABLE) {
+            statusEl.textContent =
+              "Location information is unavailable. Try Manual Location Search.";
+          } else if (error.code === error.TIMEOUT) {
+            statusEl.textContent =
+              "Location request timed out. Please try again or enter coordinates manually.";
+          } else {
+            statusEl.textContent = "Unable to retrieve location. Use Manual Location Search.";
+          }
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    });
+
+    // Manual Location Fallback (for Test Case 1 & 2)
+    manualBtn.addEventListener("click", () => {
+      const value = manualInput.value.trim();
+      const parts = value.split(",").map((s) => parseFloat(s.trim()));
+
+      if (parts.length !== 2 || isNaN(parts[0]) || isNaN(parts[1])) {
+        statusEl.textContent = "Invalid format. Enter coordinates like: 18.5204, 73.8567";
+        return;
+      }
+
+      statusEl.textContent = "Manual location set successfully.";
+      statusEl.style.background = "#fff3e0";
+      statusEl.style.borderColor = "#ef6c00";
+      updateMap(parts[0], parts[1], "Manual Location");
+    });
+
+    // Register Service Worker (PWA Setup)
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker
+          .register("./service-worker.js")
+          .then((reg) => console.log("Service Worker registered:", reg.scope))
+          .catch((err) => console.log("Service Worker registration failed:", err));
+      });
+    }
+  </script>
+</body>
+</html>
