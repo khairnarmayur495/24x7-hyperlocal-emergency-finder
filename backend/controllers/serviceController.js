@@ -18,7 +18,10 @@ exports.getNearbyServices = async (req, res) => {
   try {
     const query = `
       SELECT s.*, c.category_name,
-        a.status AS availability_status,
+        CASE 
+          WHEN a.expires_at IS NOT NULL AND a.expires_at < NOW() THEN 'Unverified'
+          ELSE COALESCE(a.status, 'Unverified')
+        END AS availability_status,
         a.last_confirmed_at,
         (6371 * ACOS(
           COS(RADIANS(?)) * COS(RADIANS(s.latitude)) *
